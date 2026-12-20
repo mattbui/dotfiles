@@ -1,4 +1,5 @@
 {
+  "title": "Personal Karabiner rules",
   "rules": [
     {
       "description": "Ctrl + Space → F16 (application shortcut workaround)",
@@ -653,6 +654,27 @@
             }
           ],
           "type": "basic"
+        }
+      ]
+    },
+    {
+      "description": "F13/F14 → Left/right click",
+      "manipulators": [
+        {
+          "type": "basic",
+          "from": {
+            "key_code": "f13",
+            "modifiers": { "optional": ["any"] }
+          },
+          "to": [{ "pointing_button": "button1" }]
+        },
+        {
+          "type": "basic",
+          "from": {
+            "key_code": "f14",
+            "modifiers": { "optional": ["any"] }
+          },
+          "to": [{ "pointing_button": "button2" }]
         }
       ]
     },
