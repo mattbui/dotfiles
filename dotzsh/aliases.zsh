@@ -162,6 +162,7 @@ _rsync_excludes=(
     --exclude ".git"
     --exclude ".venv"
     --exclude ".src"
+    --exclude ".notes"
 )
 
 rpush() {
