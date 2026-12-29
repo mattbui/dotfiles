@@ -315,7 +315,7 @@
     "id_hhkb_adc_oversampling": 0,
     "id_hhkb_bt_oversampling": 0,
     "id_hhkb_tapping_term": 20,
-    "id_hhkb_permissive_hold": 1,
+    "id_hhkb_permissive_hold": 0,
     "id_hhkb_tap_preferred": 0,
     "id_hhkb_quick_tap": 15,
     "id_hhkb_gesc_ignore": 0,
