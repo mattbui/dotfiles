@@ -53,16 +53,18 @@ EOF
 usable_bounds() {
   local mode="$1"
   local window_json="$2"
-  local display_id
+  local display_index
   local display_json
-  local display_width
-  local display_height
+  local frame_filter='.frame'
   local x
   local y
   local width
   local height
   local menu_bar_height="0"
   local reserved_top="0"
+  local reserved_bottom="0"
+  local external_bar
+  local bar_mode bar_top bar_bottom
   local space_index
   local space_top
   local space_bottom
@@ -70,51 +72,36 @@ usable_bounds() {
   local space_right
   local base_padding
 
-  display_id="$(jq -r '.display' <<<"${window_json}")"
+  display_index="$(jq -r '.display' <<<"${window_json}")"
   display_json="$(
-    yabai -m query --displays --display "${display_id}" 2>/dev/null
+    yabai -m query --displays --display "${display_index}" 2>/dev/null
   )" || return 1
   [[ -n "${display_json}" ]] || return 1
-  display_width="$(jq -r '.frame.w' <<<"${display_json}")"
-  display_height="$(jq -r '.frame.h' <<<"${display_json}")"
 
-  # Prefer the constrained frame when yabai exposes one.
-  x="$(jq -r '."visible-frame".x // .frame.x' <<<"${display_json}")"
-  y="$(jq -r '."visible-frame".y // .frame.y' <<<"${display_json}")"
-  width="$(jq -r '."visible-frame".w // .frame.w' <<<"${display_json}")"
-  height="$(jq -r '."visible-frame".h // .frame.h' <<<"${display_json}")"
+  if [[ "${mode}" == "center" ]]; then
+    frame_filter='."visible-frame" // .frame'
+  fi
+  read -r x y width height < <(
+    jq -r "(${frame_filter}) | [.x, .y, .w, .h] | @tsv" <<<"${display_json}"
+  ) || return 1
 
   if [[ "${mode}" == "fullscreen" ]]; then
     menu_bar_height="$(macos_menu_bar_height)" || return 1
-    [[ -n "${menu_bar_height}" ]] || menu_bar_height="0"
-    reserved_top="${menu_bar_height}"
-  fi
 
-  # Apply the current space padding to yabai's constrained display bounds.
-  space_index="$(jq -r '.space' <<<"${window_json}")"
-  space_top="$(
-    yabai -m config --space "${space_index}" top_padding 2>/dev/null ||
-      printf '0'
-  )"
-  space_bottom="$(
-    yabai -m config --space "${space_index}" bottom_padding 2>/dev/null ||
-      printf '0'
-  )"
-  space_left="$(
-    yabai -m config --space "${space_index}" left_padding 2>/dev/null ||
-      printf '0'
-  )"
-  space_right="$(
-    yabai -m config --space "${space_index}" right_padding 2>/dev/null ||
-      printf '0'
-  )"
+    external_bar="$(yabai -m config external_bar 2>/dev/null)" || return 1
+    IFS=: read -r bar_mode bar_top bar_bottom <<<"${external_bar}"
+    # Core Graphics places the main display at the global origin.
+    if [[ "${bar_mode}" == "all" ]] ||
+      [[ "${bar_mode}" == "main" && "${x}" == 0 && "${y}" == 0 ]]; then
+      reserved_top="${bar_top}"
+      reserved_bottom="${bar_bottom}"
+    fi
 
-  # Centered single-stack padding should not constrain a fullscreen float.
-  if [[ "${mode}" == "fullscreen" ]]; then
+    # Use the base padding even when the tiled layout adds centering insets.
     base_padding="$(
       awk \
-        -v width="${display_width}" \
-        -v height="${display_height}" \
+        -v width="${width}" \
+        -v height="${height}" \
         -v threshold="${TOGGLE_FLOAT_ROOMY_AREA_THRESHOLD}" \
         -v compact="${TOGGLE_FLOAT_COMPACT_PADDING}" \
         -v roomy="${TOGGLE_FLOAT_ROOMY_PADDING}" '
@@ -127,6 +114,24 @@ usable_bounds() {
     space_bottom="${TOGGLE_FLOAT_BOTTOM_PADDING}"
     space_left="${base_padding}"
     space_right="${base_padding}"
+  else
+    space_index="$(jq -r '.space' <<<"${window_json}")"
+    space_top="$(
+      yabai -m config --space "${space_index}" top_padding 2>/dev/null ||
+        printf '0'
+    )"
+    space_bottom="$(
+      yabai -m config --space "${space_index}" bottom_padding 2>/dev/null ||
+        printf '0'
+    )"
+    space_left="$(
+      yabai -m config --space "${space_index}" left_padding 2>/dev/null ||
+        printf '0'
+    )"
+    space_right="$(
+      yabai -m config --space "${space_index}" right_padding 2>/dev/null ||
+        printf '0'
+    )"
   fi
 
   awk \
@@ -134,16 +139,18 @@ usable_bounds() {
     -v y="${y}" \
     -v width="${width}" \
     -v height="${height}" \
+    -v menu_bar="${menu_bar_height:-0}" \
     -v reserved_top="${reserved_top}" \
+    -v reserved_bottom="${reserved_bottom}" \
     -v top="${space_top}" \
     -v bottom="${space_bottom}" \
     -v left="${space_left}" \
     -v right="${space_right}" '
       BEGIN {
         x += left
-        y += reserved_top + top
+        y += menu_bar + reserved_top + top
         width -= left + right
-        height -= reserved_top + top + bottom
+        height -= menu_bar + reserved_top + reserved_bottom + top + bottom
         if (width < 1) {
           width = 1
         }
