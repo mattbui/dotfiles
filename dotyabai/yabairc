@@ -163,6 +163,11 @@ main() {
   register_signal "label-space-destroyed" \
     event=space_destroyed action="${refresh_topology}"
 
+  # Reordering existing desktops changes their indices without creating or destroying a space.
+  # Skip App Exposé and Show Desktop, which share the exit event but cannot reorder spaces.
+  register_signal "label-mission-control-exit" event=mission_control_exit \
+    action="case \$YABAI_MISSION_CONTROL_MODE in show|show-all-windows) ${refresh_topology} ;; esac"
+
   # Re-label displays/spaces when display topology changes.
   register_signal "label-display-added" \
     event=display_added action="${refresh_topology}"

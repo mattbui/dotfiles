@@ -244,5 +244,7 @@ across displays from left to right, then by Mission Control order.
   and display changes. Overlapping runs share a lock and pending rerun.
 - Startup, system wake, and changes to the display or space set wait for
   matching topology queries, verify the labels, then reconcile visible spaces.
+- Leaving the Mission Control overview runs the same refresh so dragging
+  desktops into a new order updates numbered shortcuts, layouts, and SketchyBar.
 - Per-label layout state defaults to
   `~/.local/state/yabai/layout-space-N.json`.
